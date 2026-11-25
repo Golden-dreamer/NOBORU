@@ -581,7 +581,7 @@ local function checkUpdate(quiet)
 		if not quiet then Notifications.push(Language[settings.Language].SETTINGS.NoConnection) end
 		return
 	end
-	AppReleases.check(channel, installedDevTag, isCurrent, function(release, failed, newerDev)
+	AppReleases.check(channel, isCurrent, function(release, failed)
 		if not isCurrent() then return end
 		local lang = Language[settings.Language]
 		local text = lang.UPDATE_CHANNEL
@@ -591,9 +591,8 @@ local function checkUpdate(quiet)
 		end
 		latestTag = release.tag
 		local rollback = channel == "Stable" and installedDevTag ~= nil
-		local available = (channel == "Dev" and newerDev)
-			or (channel == "Stable" and (rollback and tonumber(release.tag) >= firstChannelVersion
-				or tonumber(release.tag) > settings.Version))
+		local installedVersion = AppReleases.version(settings.installedBuild(), channel) or settings.Version
+		local available = rollback and release.version >= firstChannelVersion or release.version > installedVersion
 		if not available then
 			if not quiet then Notifications.push(rollback and text.NoRelease or text.UpToDate, 2500) end
 			return

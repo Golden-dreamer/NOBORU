@@ -16,6 +16,7 @@ local recentFilterTags = {}
 local preserveFilterViewport=false
 local filterSearchIndex
 local pendingFilterSearch
+local minSearchableOptions = 15
 local loadedParser
 local currentChecked = {}
 local currentLetters = {}
@@ -84,11 +85,20 @@ local function fold(text)
  return (text:gsub('[A-Z]',function(c) return string.char(c:byte()+32) end):gsub('[\194-\244][\128-\191]+',function(c) return map[c] or c end))
 end
 
+local function hasFilterSearch(f)
+ -- Remote search results are not the full list.
+ return f.Search or f.HasMore or #f.Tags >= minSearchableOptions
+end
+
 local function updateItemsDraw()
  itemsToDraw={}
  for k,f in ipairs(currentFilters) do
   itemsToDraw[#itemsToDraw+1]={data=f,type='filter',k=k}
-  if f.visible then
+  if f.visible and not hasFilterSearch(f) then
+   for i, name in ipairs(f.Tags) do
+    itemsToDraw[#itemsToDraw+1]={data=name,type='tag',k=k,i=i,f=f,pinned=false}
+   end
+  elseif f.visible then
    local seen={}
    local function add(i,pinned)
     if pinned and seen[i] then return end
@@ -121,6 +131,7 @@ end
 
 local function beginFilterSearch(index,query)
  local f=currentFilters[index]
+ if not f or not hasFilterSearch(f) then return end
  if pendingFilterSearch then pendingFilterSearch.Filter.Loading=false end
  recentFilterTags[index]={}
  preserveFilterViewport=false
@@ -151,15 +162,17 @@ local function activateFilterRow(index)
  elseif row.type=='tag' then
   local oldY=slider.Y
   local i=row.i
-  local history=recentFilterTags[row.k] or {}
-  recentFilterTags[row.k]=history
-  local function remember(name)
-   if not name or name==f.EmptyOption then return end
-   for n=#history,1,-1 do if history[n]==name then table.remove(history,n) end end
-   table.insert(history,1,name)
+  if hasFilterSearch(f) then
+   local history=recentFilterTags[row.k] or {}
+   recentFilterTags[row.k]=history
+   local function remember(name)
+    if not name or name==f.EmptyOption then return end
+    for n=#history,1,-1 do if history[n]==name then table.remove(history,n) end end
+    table.insert(history,1,name)
+   end
+   if f.Type=='radio' then remember(f.Tags[currentChecked[row.k]]) end
+   remember(f.Tags[i])
   end
-  if f.Type=='radio' then remember(f.Tags[currentChecked[row.k]]) end
-  remember(f.Tags[i])
   if f.Type=='radio' then
    if currentChecked[row.k]==i and f.EmptyOption then
     for n,name in ipairs(f.Tags) do if name==f.EmptyOption then currentChecked[row.k]=n;break end end
