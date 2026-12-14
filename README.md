@@ -15,8 +15,8 @@ Application for PlayStation Vita to read manga or comics<br>
 * Vertical orientation in Reader
 * Full-Touch support (MultiTouch, Swipes, Double-Tap, etc.)
 * Manga / Comics tracking
-* Support of longpages without downscaling (downscales only if no enough vram)
-* Support of formats such as: .ZIP .CBZ
+* Long vertical pages can be decoded in strips, with downscaling when needed. Very large pages may still exceed available memory.
+* Local reading and importing from ZIP and CBZ archives
 * Multi-language (English, Russian, Spanish, Vietnamese, Italian, French, Turkish, Portuguese (Brazil), Traditional and Simplified Chinese, Romanian, Polish, German, Japanese)
 * Offline mode (if you forgot to track manga / comics you downloaded, check history tab, and don't clear cache)
 * Advanced search (Filters, Tags, etc.)
@@ -28,6 +28,7 @@ All issues related to catalogs should be in <a href="https://github.com/Creckery
 - [Requirements](#requirements)
 - [Data structure](#data-structure)
 - [Importing](#importing)
+- [Image formats](#image-formats)
 - [Backup](#backup)
 - [Known issues](#known-issues)
 - [FAQ](#faq)
@@ -59,12 +60,25 @@ So if you want to add your manga to library, you have four ways:
 
 Also if you want to read .cbz file directly you can just open file in import section<br><br>
 <b>Requirements to .cbz or .zip file:</b>
-* Names of images should end with .jpg .jpeg .png .bmp or .gif (webp not supported yet)
+* Image entries are selected by lowercase suffix (`.jpg`, `.jpeg`, `.png`, `.bmp`, or `.gif`). Their contents must be in a supported format.
 
 <b>Requirements to folders:</b>
 * No extra (non-image) files
 
 CBR not supported (I'm working to find the way to support RAR archives, some images brakes and I just can't add that on this moment)
+
+## Image formats
+
+| Format | Reader support |
+|---|---|
+| JPEG (`.jpg`, `.jpeg`), PNG (`.png`), BMP (`.bmp`) | Native decoding |
+| GIF (`.gif`) | Native decoding as a still image by default. **Animate GIF (Experimental)** enables playback for eligible pages; animation uses more memory. |
+| WebP (`.webp`) | Experimental native decoding for still images in the WebP engine build. The archive import suffix list is unchanged. |
+| AVIF (`.avif`), animated WebP | No native decoder. |
+
+The reader detects the format from the file bytes. A `.jpg` URL can still serve WebP; renaming the file does not convert it.
+
+The engine exposes WebP support to parsers as `ImageFormats.webp`. Parsers supply their own image URLs and request headers. The normal network proxy setting still applies.
 ## Backup
 If you want to backup, here's what you can backup
 |Files|What saves|
@@ -92,7 +106,7 @@ If you want to backup, here's what you can backup
 - **Image is loading at the same speed as when downloading from network, is it broken?**
     - It is not broken, if you download chapters at the same time with reading. Image loading and downloading working in the one-thread mode. And your page that you are reading putted in queue, but if first task in queue is active, app can't cancel it not to corrupt data. That's why it is happening. If i will find a way to make it faster, i will make it faster.
 - **Reader doesn't load some images**
-    - Please create Issue and describe how you have come to this (Parser you used, Manga, Chapter and page). This app supports only JPEG, BMP and PNG formats. Make sure that image that you load isn't a gif or else. You can check network address through debug console.
+    - Check the actual [image format](#image-formats), not just the URL suffix. If you report the issue, include the catalog, manga, chapter, page, and any error shown in the debug console.
 - **I downloaded app and can't see any catalogs**
     - Go to Catalog tab -> Press Triangle. This will update catalogs list.
 - **How to setup proxy?**
@@ -101,6 +115,8 @@ If you want to backup, here's what you can backup
     - That's a print function problem, all new characters that appear should be cached. In the first launch, app can't load all glyphs because it's a longtime process, so app loads only Latin and Cryllic symbols.
 ## Building
 Execute `build.bat` to create working .vpk
+
+The experimental engine is packaged as `source/eboot.bin`. Its WebP source changes are in [`native/webp.patch`](native/webp.patch), against [Creckeryop/lpp-vita `0ab66ae`](https://github.com/Creckeryop/lpp-vita/tree/0ab66aeaa75500acd1b503e772fd4ebcdb4e256b), and require VitaSDK's `libwebp` and `libsharpyuv`. Packaging uses the existing binary; it does not compile the engine. The prototype was cross-built with a newer VitaSDK, so the binary also contains newer dependencies than the previous NOBORU build.
 ## TODO
 * More languages
 ## Credits

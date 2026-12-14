@@ -1,0 +1,282 @@
+--- a/Makefile
++++ b/Makefile
+@@ -9,7 +9,7 @@
+ 	-ljpeg -lfreetype -lc -lScePower_stub -lSceCommonDialog_stub -lpng16 -lz -lSceCamera_stub \
+ 	-lspeexdsp -lmpg123 -lSceAudio_stub -lSceGxm_stub -lSceDisplay_stub -lSceShellSvc_stub \
+ 	-lopusfile -lopus -lSceHttp_stub -lSceAudioIn_stub -lluajit -ldl -ltaihen_stub  -lSceSysmodule_stub \
+-	-lSceVideodec_stub -lSceShutterSound_stub -lSceSsl_stub
++	-lSceVideodec_stub -lSceShutterSound_stub -lSceSsl_stub -lwebp -lsharpyuv
+ 
+ CFILES   := $(foreach dir,$(SOURCES), $(wildcard $(dir)/*.c))
+ CPPFILES   := $(foreach dir,$(SOURCES), $(wildcard $(dir)/*.cpp))
+--- a/source/include/piclib.c
++++ b/source/include/piclib.c
+@@ -5,6 +5,8 @@
+ #include <jpeglib.h>
+ #include <png.h>
+ #include <stdlib.h>
++#include <string.h>
++#include "webp_loader.h"
+ #include "gif.h"
+ 
+ #define MAX_TEXTURE_SIZE 4096 //GXM Limit
+@@ -1071,61 +1073,54 @@
+ 
+ void get_PIC_resolution(const char *filename, int *dest_width, int *dest_height)
+ {
++	*dest_width = *dest_height = -1;
++	switch (get_PIC_format(filename)) {
++	case PIC_FORMAT_BMP: get_BMP_resolution(filename, dest_width, dest_height); break;
++	case PIC_FORMAT_JPEG: get_JPEG_resolution(filename, dest_width, dest_height); break;
++	case PIC_FORMAT_PNG: get_PNG_resolution(filename, dest_width, dest_height); break;
++	case PIC_FORMAT_GIF: get_GIF_resolution(filename, dest_width, dest_height); break;
++	case PIC_FORMAT_WEBP: get_WEBP_resolution(filename, dest_width, dest_height); break;
++	default: break;
++	}
++}
++
++vita2d_texture *load_PIC_file(const char *filename, int x, int y, int width, int height)
++{
++	switch (get_PIC_format(filename)) {
++	case PIC_FORMAT_BMP: return load_BMP_file_part(filename, x, y, width, height);
++	case PIC_FORMAT_JPEG: return load_JPEG_file_part(filename, x, y, width, height);
++	case PIC_FORMAT_PNG: return load_PNG_file_part(filename, x, y, width, height);
++	case PIC_FORMAT_GIF: return load_GIF_file_part(filename, x, y, width, height);
++	case PIC_FORMAT_WEBP: return load_WEBP_file(filename, x, y, width, height, 0);
++	default: return NULL;
++	}
++}
++
++vita2d_texture *load_PIC_file_downscaled(const char *filename, int level)
++{
++	switch (get_PIC_format(filename)) {
++	case PIC_FORMAT_BMP: return load_BMP_file_downscaled(filename, level);
++	case PIC_FORMAT_JPEG: return load_JPEG_file_downscaled(filename, level);
++	case PIC_FORMAT_PNG: return load_PNG_file_downscaled(filename, level);
++	case PIC_FORMAT_GIF: return load_GIF_file_downscaled(filename, level);
++	case PIC_FORMAT_WEBP: return load_WEBP_file(filename, 0, 0, 0, 0, level > 0 ? level : 1);
++	default: return NULL;
++	}
++}
++
++pic_format get_PIC_format(const char *filename)
++{
+ 	SceUID file = sceIoOpen(filename, SCE_O_RDONLY, 0777);
+-	uint16_t magic;
+-	sceIoRead(file, &magic, 2);
++	if (file < 0)
++		return PIC_FORMAT_UNKNOWN;
++	unsigned char header[12];
++	int size = sceIoRead(file, header, sizeof(header));
+ 	sceIoClose(file);
+-	if (magic == 0x4D42)
+-		get_BMP_resolution(filename, dest_width, dest_height);
+-	else if (magic == 0xD8FF)
+-		get_JPEG_resolution(filename, dest_width, dest_height);
+-	else if (magic == 0x5089)
+-		get_PNG_resolution(filename, dest_width, dest_height);
+-	else if (magic == 0x4947)
+-		get_GIF_resolution(filename, dest_width, dest_height);
+-	return;
+-}
+-
+-vita2d_texture *load_PIC_file(const char *filename, int x, int y, int width, int height)
+-{
+-	SceUID file = sceIoOpen(filename, SCE_O_RDONLY, 0777);
+-	uint16_t magic;
+-	sceIoRead(file, &magic, 2);
+-	sceIoClose(file);
+-	if (magic == 0x4D42)
+-		return load_BMP_file_part(filename, x, y, width, height);
+-	else if (magic == 0xD8FF)
+-		return load_JPEG_file_part(filename, x, y, width, height);
+-	else if (magic == 0x5089)
+-		return load_PNG_file_part(filename, x, y, width, height);
+-	else if (magic == 0x4947)
+-		return load_GIF_file_part(filename, x, y, width, height);
+-	return NULL;
+-}
+-
+-vita2d_texture *load_PIC_file_downscaled(const char *filename, int level)
+-{
+-	SceUID file = sceIoOpen(filename, SCE_O_RDONLY, 0777);
+-	uint16_t magic;
+-	sceIoRead(file, &magic, 2);
+-	sceIoClose(file);
+-	if (magic == 0x4D42)
+-		return load_BMP_file_downscaled(filename, level);
+-	else if (magic == 0xD8FF)
+-		return load_JPEG_file_downscaled(filename, level);
+-	else if (magic == 0x5089)
+-		return load_PNG_file_downscaled(filename, level);
+-	else if (magic == 0x4947)
+-		return load_GIF_file_downscaled(filename, level);
+-	return NULL;
+-}
+-
+-pic_format get_PIC_format(const char *filename)
+-{
+-	SceUID file = sceIoOpen(filename, SCE_O_RDONLY, 0777);
+-	uint16_t magic;
+-	sceIoRead(file, &magic, 2);
+-	sceIoClose(file);
++	if (size < 2)
++		return PIC_FORMAT_UNKNOWN;
++	if (size == sizeof(header) && !memcmp(header, "RIFF", 4) && !memcmp(header + 8, "WEBP", 4))
++		return PIC_FORMAT_WEBP;
++	uint16_t magic = header[0] | (header[1] << 8);
+ 	if (magic == 0x4D42)
+ 		return PIC_FORMAT_BMP;
+ 	else if (magic == 0xD8FF)
+--- a/source/include/piclib.h
++++ b/source/include/piclib.h
+@@ -10,7 +10,8 @@
+ 	PIC_FORMAT_BMP = 1,
+ 	PIC_FORMAT_JPEG = 2,
+ 	PIC_FORMAT_GIF = 3,
+-	PIC_FORMAT_UNKNOWN = 4
++	PIC_FORMAT_UNKNOWN = 4,
++	PIC_FORMAT_WEBP = 5
+ } pic_format;
+ 
+ struct gif_texture{
+--- /dev/null
++++ b/source/include/webp_loader.c
+@@ -0,0 +1,113 @@
++#include "webp_loader.h"
++#include <stdlib.h>
++#include <string.h>
++#include <vitasdk.h>
++#include <webp/decode.h>
++
++#define WEBP_MAX_FILE (32 * 1024 * 1024)
++#define WEBP_MAX_TEXTURE 4096
++
++static uint8_t *read_webp(const char *filename, size_t *size, int header_only)
++{
++	SceUID file = sceIoOpen(filename, SCE_O_RDONLY, 0);
++	if (file < 0)
++		return NULL;
++	SceOff length = sceIoLseek(file, 0, SCE_SEEK_END);
++	uint8_t *data = NULL;
++	if (length > 0 && length <= WEBP_MAX_FILE && sceIoLseek(file, 0, SCE_SEEK_SET) == 0) {
++		*size = header_only && length > 64 ? 64 : length;
++		data = malloc(*size);
++		if (data && sceIoRead(file, data, *size) != (int)*size) {
++			free(data);
++			data = NULL;
++		}
++	}
++	sceIoClose(file);
++	return data;
++}
++
++void get_WEBP_resolution(const char *filename, int *width, int *height)
++{
++	size_t size;
++	WebPBitstreamFeatures input;
++	uint8_t *data = read_webp(filename, &size, 1);
++	*width = *height = -1;
++	if (data && WebPGetFeatures(data, size, &input) == VP8_STATUS_OK && !input.has_animation) {
++		*width = input.width;
++		*height = input.height;
++	}
++	free(data);
++}
++
++vita2d_texture *load_WEBP_file(const char *filename, int x, int y, int width, int height, int scale)
++{
++	WebPDecoderConfig config;
++	if (!WebPInitDecoderConfig(&config))
++		return NULL;
++	size_t size;
++	uint8_t *data = read_webp(filename, &size, 0);
++	vita2d_texture *texture = NULL;
++	uint8_t *scratch = NULL;
++	int dx = 0, dy = 0;
++	if (!data || WebPGetFeatures(data, size, &config.input) != VP8_STATUS_OK || config.input.has_animation)
++		goto done;
++	int w = config.input.width, h = config.input.height;
++	if (scale > 0) {
++		int largest = w > h ? w : h;
++		int required = (largest + WEBP_MAX_TEXTURE - 1) / WEBP_MAX_TEXTURE;
++		if (scale < required)
++			scale = required;
++		width = 1 + (w - 1) / scale;
++		height = 1 + (h - 1) / scale;
++		config.options.use_scaling = scale > 1;
++		config.options.scaled_width = width;
++		config.options.scaled_height = height;
++	} else {
++		if (x < 0 || y < 0 || x >= w || y >= h || width <= 0 || height <= 0 || width > w - x || height > h - y)
++			goto done;
++		// libwebp rounds crop origins down to even coordinates.
++		dx = x & 1;
++		dy = y & 1;
++		config.options.use_cropping = 1;
++		config.options.crop_left = x - dx;
++		config.options.crop_top = y - dy;
++		config.options.crop_width = width + dx;
++		config.options.crop_height = height + dy;
++	}
++	if (width > WEBP_MAX_TEXTURE || height > WEBP_MAX_TEXTURE)
++		goto done;
++	texture = vita2d_create_empty_texture_format(width, height, SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR);
++	if (!texture)
++		goto done;
++	uint8_t *pixels = vita2d_texture_get_datap(texture);
++	int stride = vita2d_texture_get_stride(texture);
++	config.output.colorspace = MODE_RGBA;
++	config.output.is_external_memory = 1;
++	config.output.u.RGBA.rgba = pixels;
++	config.output.u.RGBA.stride = stride;
++	config.output.u.RGBA.size = (size_t)stride * height;
++	if (dx || dy) {
++		int row = (width + dx) * 4;
++		scratch = malloc((size_t)row * (height + dy));
++		if (!scratch)
++			goto fail;
++		config.output.u.RGBA.rgba = scratch;
++		config.output.u.RGBA.stride = row;
++		config.output.u.RGBA.size = (size_t)row * (height + dy);
++	}
++	if (WebPDecode(data, size, &config) != VP8_STATUS_OK)
++		goto fail;
++	if (scratch) {
++		for (int row = 0; row < height; ++row)
++			memcpy(pixels + row * stride, scratch + (row + dy) * config.output.u.RGBA.stride + dx * 4, width * 4);
++	}
++	goto done;
++fail:
++	vita2d_free_texture(texture);
++	texture = NULL;
++done:
++	WebPFreeDecBuffer(&config.output);
++	free(scratch);
++	free(data);
++	return texture;
++}
+--- /dev/null
++++ b/source/include/webp_loader.h
+@@ -0,0 +1,9 @@
++#ifndef WEBP_LOADER_H
++#define WEBP_LOADER_H
++
++#include <vita2d.h>
++
++void get_WEBP_resolution(const char *filename, int *width, int *height);
++vita2d_texture *load_WEBP_file(const char *filename, int x, int y, int width, int height, int scale);
++
++#endif
+--- a/source/luaSystem.cpp
++++ b/source/luaSystem.cpp
+@@ -1295,6 +1295,9 @@
+ 		return 1;
+ 	} else if (format == PIC_FORMAT_GIF) {
+ 		lua_pushstring(L, "gif");
++		return 1;
++	} else if (format == PIC_FORMAT_WEBP) {
++		lua_pushstring(L, "webp");
+ 		return 1;
+ 	} else {
+ 		return 0;

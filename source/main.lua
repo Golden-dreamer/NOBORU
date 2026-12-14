@@ -51,6 +51,9 @@ require = nil
 RemoveDirectory = nil
 CopyFile = nil
 
+local formatOK, format = pcall(System.getImageFormat, "app0:assets/images/webp-probe.webp")
+ImageFormats = {webp = formatOK and format == "webp"}
+
 System = {
 	getLanguage = System.getLanguage,
 	extractZipAsync = System.extractZipAsync,
