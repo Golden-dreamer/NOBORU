@@ -1,6 +1,8 @@
 <!--img src="/res/logo.png" width="50%" height="50%"><br-->
 # Noboru
 Application for PlayStation Vita to read manga or comics<br>
+
+This is a fork of [Creckeryop/NOBORU](https://github.com/Creckeryop/NOBORU). Get builds from [this fork's releases](https://github.com/Golden-dreamer/NOBORU/releases). To try native WebP, use a release that lists WebP support, then refresh your catalogs. No private proxy or image conversion service is required. An ordinary network proxy is optional if your connection needs one. The WebP build has been tested on Vita, but intermittent crashes have been reported.
 ![GitHub All Releases](https://img.shields.io/github/downloads/Creckeryop/NOBORU/total?style=flat-square)
 ![GitHub](https://img.shields.io/github/license/Creckeryop/NOBORU?style=flat-square)
 ![GitHub top language](https://img.shields.io/github/languages/top/Creckeryop/NOBORU?style=flat-square)
@@ -23,7 +25,7 @@ Application for PlayStation Vita to read manga or comics<br>
 * Custom settings for manga / comics (Orientation, Read Direction, Zoom mode)
 * A large number of settings that will help you customize the application for yourself
 
-All issues related to catalogs should be in <a href="https://github.com/Creckeryop/NOBORU-parsers">this repo</a>
+Report catalog issues in the [parser fork](https://github.com/Golden-dreamer/NOBORU-parsers/issues).
 ## Table of Contents
 - [Requirements](#requirements)
 - [Data structure](#data-structure)
@@ -73,12 +75,13 @@ CBR not supported (I'm working to find the way to support RAR archives, some ima
 |---|---|
 | JPEG (`.jpg`, `.jpeg`), PNG (`.png`), BMP (`.bmp`) | Native decoding |
 | GIF (`.gif`) | Native decoding as a still image by default. **Animate GIF (Experimental)** enables playback for eligible pages; animation uses more memory. |
-| WebP (`.webp`) | Experimental native decoding for still images in the WebP engine build. The archive import suffix list is unchanged. |
+| WebP (`.webp`) | Native decoding for still images in WebP-capable builds. The archive import suffix list is unchanged. |
 | AVIF (`.avif`), animated WebP | No native decoder. |
 
 The reader detects the format from the file bytes. A `.jpg` URL can still serve WebP; renaming the file does not convert it.
 
 The engine exposes WebP support to parsers as `ImageFormats.webp`. Parsers supply their own image URLs and request headers. The normal network proxy setting still applies.
+Older builds cannot display WebP from catalogs that now serve the original images. Update the app before refreshing those catalogs.
 ## Backup
 If you want to backup, here's what you can backup
 |Files|What saves|
@@ -96,9 +99,9 @@ If you want to backup, here's what you can backup
 <b>Advice</b> Make sure that archive file you have imported is supported.<br>
 ## FAQ
 - **I've found a bug that ...**
-    - You can create issue [here](https://github.com/Creckeryop/NOBORU/issues), give a screenshot with error or error file
+    - Open an [issue in this fork](https://github.com/Golden-dreamer/NOBORU/issues). For a crash, include the build version, what you were doing, and a crash dump if available. Remove any credentials or private URLs before attaching logs or dumps publicly.
 - **Catalog is empty / All manga has no chapters / All chapters has no images**
-    - First of all check if your catalog version isn't outdated. To make sure if it's last version refresh all catalogs sometimes. If new version of catalog was installed, app will notify you with 'Updated' message on catalog. If that doesn't work, you can write on my email: didager@yandex.ru (please tell me every detail you can, what's catalog, what's manga, what's chapter, what's page). Also you can create issue [here](https://github.com/Creckeryop/NOBORU-parsers/issues)
+    - Update the app and refresh the catalogs. If the problem persists, open a [catalog issue](https://github.com/Golden-dreamer/NOBORU-parsers/issues) with the catalog, title, chapter, and page.
 - **How to open debug console?**
     - DPAD_LEFT + START
 - **How to download chapters in background?**
@@ -110,7 +113,7 @@ If you want to backup, here's what you can backup
 - **I downloaded app and can't see any catalogs**
     - Go to Catalog tab -> Press Triangle. This will update catalogs list.
 - **How to setup proxy?**
-    - You can write ip address like '192.169.0.1' or you can specify your proxy kind like 'socks5h://192.168.0.1' or "http", "https", "socks4a", "socks5", "socks5h"
+    - Leave the proxy disabled unless you need one for connectivity. If you do, enter your own proxy host and choose a supported scheme, for example `socks5h://proxy.example.com`. The proxy only changes how requests reach the site.
 - **Application is lagging sometimes, when new manga is appearing**
     - That's a print function problem, all new characters that appear should be cached. In the first launch, app can't load all glyphs because it's a longtime process, so app loads only Latin and Cryllic symbols.
 ## Building
