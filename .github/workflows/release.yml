@@ -21,16 +21,18 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$TAG" == dev-* ]]; then
-            echo "CHANNEL=dev" >> "$GITHUB_ENV"
-            echo "VERSION=${TAG#dev-}" >> "$GITHUB_ENV"
+            CHANNEL=dev
+            VERSION="${TAG#dev-}"
           else
-            echo "CHANNEL=stable" >> "$GITHUB_ENV"
-            echo "VERSION=$TAG" >> "$GITHUB_ENV"
+            CHANNEL=stable
+            VERSION="$TAG"
           fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid tag format: $TAG (expected N.N or dev-N.N)" >&2
             exit 1
           fi
+          echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Install Lua 5.3
         run: |
