@@ -31,6 +31,7 @@ jobs:
             echo "Invalid tag format: $TAG (expected N.N or dev-N.N)" >&2
             exit 1
           fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
