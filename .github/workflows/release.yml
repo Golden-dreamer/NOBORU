@@ -59,6 +59,7 @@ jobs:
           git config user.name "barbaring0"
           git config user.email "Barbaring0@gmail.com"
           git fetch origin master
+          git checkout -- .
           git checkout -B master-bump origin/master
           sed -i -E "s/^([[:space:]]*Version = )[0-9]+\.[0-9]+(,)$/\1${VERSION}\2/" source/assets/libs/settings.lua
           if ! git diff --quiet; then
