@@ -10,9 +10,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-# Works both from the project root (source under NOBORU/) and from inside the
-# NOBORU repository itself (source at the repository root).
-SOURCE = ROOT / "source" if (ROOT / "source").is_dir() else ROOT / "NOBORU" / "source"
+SOURCE = ROOT / "source"
 SETTINGS = Path("assets/libs/settings.lua")
 DEV_MARKER = b"local installedDevTag = nil"
 SMOKE_COMMENT = b"---Checks if given parameters is enough to execute task"
@@ -73,21 +71,17 @@ def package(files, channel, tag, smoke=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel", choices=("stable", "dev", "both"), default="both")
-    dev_tag = parser.add_mutually_exclusive_group()
-    dev_tag.add_argument("--dev-version", help="numeric Dev version, e.g. 0.933")
-    dev_tag.add_argument("--legacy-dev-tag", help="existing timestamp tag for a migration build only")
+    parser.add_argument("--dev-version", help="numeric Dev version, e.g. 0.933")
     parser.add_argument("--smoke-dev", action="store_true", help="add a comment-only change to the Dev archive")
     args = parser.parse_args()
     if args.smoke_dev and args.channel == "stable":
         parser.error("--smoke-dev requires a Dev build")
-    if args.channel == "stable" and (args.dev_version or args.legacy_dev_tag):
+    if args.channel == "stable" and args.dev_version:
         parser.error("Dev options require a Dev build")
-    if args.channel != "stable" and not (args.dev_version or args.legacy_dev_tag):
+    if args.channel != "stable" and not args.dev_version:
         parser.error("provide --dev-version for Dev builds")
     if args.dev_version and not re.fullmatch(r"[0-9]+\.[0-9]+", args.dev_version):
         parser.error("--dev-version must have the same numeric format as Stable")
-    if args.legacy_dev_tag and not re.fullmatch(r"dev-[0-9]{8}-[0-9]{6}-[0-9]{6}", args.legacy_dev_tag):
-        parser.error("invalid legacy Dev tag")
     for required in ("eboot.bin", "index.lua", "main.lua", "sce_sys/param.sfo"):
         if not (SOURCE / required).is_file():
             raise SystemExit("Missing: " + required)
@@ -109,7 +103,7 @@ def main():
     if args.channel in ("stable", "both"):
         package(files, "Stable", version[1].decode())
     if args.channel in ("dev", "both"):
-        tag = args.legacy_dev_tag or f"dev-{args.dev_version}"
+        tag = f"dev-{args.dev_version}"
         package(files, "Dev", tag, args.smoke_dev)
 
 if __name__ == "__main__":
