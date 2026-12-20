@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '0.*'
+      - 'dev-*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version and channel
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" == dev-* ]]; then
+            echo "CHANNEL=dev" >> "$GITHUB_ENV"
+            echo "VERSION=${TAG#dev-}" >> "$GITHUB_ENV"
+          else
+            echo "CHANNEL=stable" >> "$GITHUB_ENV"
+            echo "VERSION=$TAG" >> "$GITHUB_ENV"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag format: $TAG (expected N.N or dev-N.N)" >&2
+            exit 1
+          fi
+
+      - name: Install Lua 5.3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.3
+          sudo ln -sf /usr/bin/luac5.3 /usr/local/bin/luac
+
+      - name: Set version in settings.lua
+        run: |
+          sed -i -E "s/^([[:space:]]*Version = )[0-9]+\.[0-9]+(,)$/\1${VERSION}\2/" source/assets/libs/settings.lua
+          grep -n "Version = " source/assets/libs/settings.lua
+
+      - name: Build VPK
+        run: |
+          if [ "$CHANNEL" = "dev" ]; then
+            python3 build.py --channel dev --dev-version "$VERSION"
+          else
+            python3 build.py --channel stable
+          fi
+
+      - name: Push version bump to master
+        run: |
+          git config user.name "barbaring0"
+          git config user.email "Barbaring0@gmail.com"
+          git fetch origin master
+          git checkout -B master-bump origin/master
+          sed -i -E "s/^([[:space:]]*Version = )[0-9]+\.[0-9]+(,)$/\1${VERSION}\2/" source/assets/libs/settings.lua
+          if ! git diff --quiet; then
+            git commit -am "Bump version to $VERSION"
+            git push origin HEAD:master
+          fi
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$CHANNEL" = "dev" ]; then
+            gh release create "$TAG" noboru-dev.vpk noboru-dev.vpk.sha256 \
+              --title "$TAG" --prerelease --notes "Dev build $VERSION"
+          else
+            gh release create "$TAG" noboru-stable.vpk noboru-stable.vpk.sha256 \
+              --title "$TAG" --notes "Stable build $VERSION"
+          fi

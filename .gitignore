@@ -3,5 +3,5 @@
 *.velf
 *.o
 *.ini
-.*
-!.github/workflows/
+.DS_Store
+#!.github/workflows/
