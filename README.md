@@ -2,7 +2,7 @@
 # Noboru
 Application for PlayStation Vita to read manga or comics<br>
 
-This is a fork of [Creckeryop/NOBORU](https://github.com/Creckeryop/NOBORU). Get builds from [this fork's releases](https://github.com/Golden-dreamer/NOBORU/releases). To try native WebP, use a release that lists WebP support, then refresh your catalogs. No private proxy or image conversion service is required. An ordinary network proxy is optional if your connection needs one. The WebP build has been tested on Vita, but intermittent crashes have been reported.
+This is a fork of [Creckeryop/NOBORU](https://github.com/Creckeryop/NOBORU). Get builds from [this fork's releases](https://github.com/Golden-dreamer/NOBORU/releases). The fork adds a Python-based build pipeline with stable and dev update channels, a WebP-capable engine build (experimental), proxy authentication fixes, dynamic parser filters with searchable tag lists, a Random catalogue mode, a reader page cache, and i18n groundwork for translations. Parsers live in a separate [parser fork](https://github.com/Golden-dreamer/NOBORU-parsers) and are downloaded directly from its `master` branch, so parser updates do not require a new app build. To try native WebP, use a release that lists WebP support, then refresh your catalogs. No private proxy or image conversion service is required. An ordinary network proxy is optional if your connection needs one. The WebP build has been tested on Vita, but intermittent crashes have been reported.
 ![GitHub All Releases](https://img.shields.io/github/downloads/Creckeryop/NOBORU/total?style=flat-square)
 ![GitHub](https://img.shields.io/github/license/Creckeryop/NOBORU?style=flat-square)
 ![GitHub top language](https://img.shields.io/github/languages/top/Creckeryop/NOBORU?style=flat-square)
@@ -22,6 +22,8 @@ This is a fork of [Creckeryop/NOBORU](https://github.com/Creckeryop/NOBORU). Get
 * Multi-language (English, Russian, Spanish, Vietnamese, Italian, French, Turkish, Portuguese (Brazil), Traditional and Simplified Chinese, Romanian, Polish, German, Japanese)
 * Offline mode (if you forgot to track manga / comics you downloaded, check history tab, and don't clear cache)
 * Advanced search (Filters, Tags, etc.)
+* Dynamic parser filters with searchable tag lists, and a Random catalogue mode
+* Reader page cache for faster offline reading
 * Custom settings for manga / comics (Orientation, Read Direction, Zoom mode)
 * A large number of settings that will help you customize the application for yourself
 
@@ -117,11 +119,23 @@ If you want to backup, here's what you can backup
 - **Application is lagging sometimes, when new manga is appearing**
     - That's a print function problem, all new characters that appear should be cached. In the first launch, app can't load all glyphs because it's a longtime process, so app loads only Latin and Cryllic symbols.
 ## Building
-Execute `build.bat` to create working .vpk
+Execute `build.py` to create working .vpk (requires Python 3):
+
+```sh
+python3 build.py --channel stable    # stable channel
+python3 build.py --channel dev --dev-version 0.933    # dev channel
+```
+
+The script packages `source/` into `noboru-stable.vpk` or `noboru-dev.vpk` and writes a `.sha256` next to it. It does not compile the engine; the native binary is packaged as-is.
 
 The experimental engine is packaged as `source/eboot.bin`. Its WebP source changes are in [`native/webp.patch`](native/webp.patch), against [Creckeryop/lpp-vita `0ab66ae`](https://github.com/Creckeryop/lpp-vita/tree/0ab66aeaa75500acd1b503e772fd4ebcdb4e256b), and require VitaSDK's `libwebp` and `libsharpyuv`. Packaging uses the existing binary; it does not compile the engine. The prototype was cross-built with a newer VitaSDK, so the binary also contains newer dependencies than the previous NOBORU build.
+
+The app downloads catalogs and parsers directly from the [parser fork's `master` branch](https://github.com/Golden-dreamer/NOBORU-parsers); parser-only edits do not require a new VPK.
 ## TODO
 * More languages
+* Light novel (ranobe) support
+* More parsers
+* Stability: fewer crashes, especially with the experimental WebP engine
 ## Credits
 [Rinnegatamante](https://github.com/Rinnegatamante) - [LuaPlayerPlus_Vita](https://github.com/Rinnegatamante/lpp-vita)
 <br>[VitaSDK](https://github.com/vitasdk) - vitaSDK
