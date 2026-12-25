@@ -3589,4 +3589,6 @@ for name,lang in pairs(Language) do
 	lang.MODES.RefineFilterSearch=russian and "Уточни поиск (100+)" or "Refine search (100+)"
 	lang.MODES.LoadingFilters=russian and "Загрузка..." or "Loading..."
 	lang.MODES.Random=russian and "Случайная манга" or "Random manga"
+	lang.MODES.PreviousPage=russian and "Предыдущие %d" or "Previous %d"
+	lang.MODES.NextPage=russian and "Следующие %d" or "Next %d"
 end

@@ -18,6 +18,10 @@ local filterSearchIndex
 local pendingFilterSearch
 local minSearchableOptions = 15
 local loadedParser
+local filterPages = {}
+local filterPageSize = 100
+local ArrowLeftIcon = Image:new(Graphics.loadImage("app0:assets/icons/left.png"))
+local ArrowRightIcon = Image:new(Graphics.loadImage("app0:assets/icons/right.png"))
 local currentChecked = {}
 local currentLetters = {}
 local currentLettersIndex = 1
@@ -90,6 +94,8 @@ local function hasFilterSearch(f)
  return f.Search or f.HasMore or #f.Tags >= minSearchableOptions
 end
 
+local filterMatches = {}
+
 local function updateItemsDraw()
  itemsToDraw={}
  for k,f in ipairs(currentFilters) do
@@ -115,16 +121,31 @@ local function updateItemsDraw()
     for i,tag in ipairs(f.Tags) do if tag==name then add(i,true);break end end
    end
    itemsToDraw[#itemsToDraw+1]={type='search',k=k,f=f}
+   if (filterPages[k] or 1) > 1 then
+    itemsToDraw[#itemsToDraw+1]={type='pageprev',k=k,f=f}
+   end
    local query=fold(filterQueries[k] or '')
    local count=0
+   local page=filterPages[k] or 1
+   local first=(page-1)*filterPageSize+1
+   local last=page*filterPageSize
    for i,name in ipairs(f.Tags) do
-    if query=='' or fold(name):find(query,1,true)==1 then
+    local folded=fold(name)
+    if query=='' or folded:find(query,1,true)==1 then
      count=count+1
-     if count>100 then break end
-     add(i)
+     if count>=first and count<=last then
+      add(i)
+     end
     end
    end
-   if count>100 or f.HasMore then itemsToDraw[#itemsToDraw+1]={type='more',k=k,f=f} end
+   filterMatches[k]=count
+   local pages=math.max(1,math.ceil(count/filterPageSize))
+   if page<pages or f.HasMore then
+    itemsToDraw[#itemsToDraw+1]={type='more',k=k,f=f}
+   end
+   if page<pages then
+    itemsToDraw[#itemsToDraw+1]={type='pagenext',k=k,f=f}
+   end
   end
  end
 end
@@ -136,6 +157,7 @@ local function beginFilterSearch(index,query)
  recentFilterTags[index]={}
  preserveFilterViewport=false
  filterQueries[index]=query
+ filterPages[index]=1
  if f.Search then
   local target={}
   pendingFilterSearch={Filter=f,Index=index,Result=target}
@@ -145,6 +167,26 @@ local function beginFilterSearch(index,query)
  updateItemsDraw()
  for i,row in ipairs(itemsToDraw) do
   if row.type=='search' and row.k==index then selectedIndex=#modes+i;slider.Y=math.max(0,(i-1)*50-80);break end
+ end
+end
+
+local function changeFilterPage(index,delta)
+ local f=currentFilters[index]
+ if not f then return end
+ local pages=math.max(1,math.ceil((filterMatches[index] or 0)/filterPageSize))
+ local page=(filterPages[index] or 1)+delta
+ if page<1 then page=1 end
+ if page>pages then page=pages end
+ if page==(filterPages[index] or 1) then return end
+ filterPages[index]=page
+ preserveFilterViewport=false
+ updateItemsDraw()
+ for i,row in ipairs(itemsToDraw) do
+  if row.type=='search' and row.k==index then
+   selectedIndex=#modes+i
+   slider.Y=math.max(0,(i-1)*50-80)
+   break
+  end
  end
 end
 
@@ -159,6 +201,10 @@ local function activateFilterRow(index)
  elseif row.type=='search' or row.type=='more' then
   filterSearchIndex=row.k
   Keyboard.show(f.Name,filterQueries[row.k] or '',128,TYPE_DEFAULT,MODE_TEXT,OPT_NO_AUTOCAP)
+ elseif row.type=='pageprev' then
+  changeFilterPage(row.k,-1)
+ elseif row.type=='pagenext' then
+  changeFilterPage(row.k,1)
  elseif row.type=='tag' then
   local oldY=slider.Y
   local i=row.i
@@ -230,6 +276,7 @@ local function applyFilterResults()
   currentChecked[pending.Index]=1
   for i,name in ipairs(names) do if name==selectedName then currentChecked[pending.Index]=i end end
  else currentChecked[pending.Index]=checked end
+ filterPages[pending.Index]=1
  updateItemsDraw()
 end
 
@@ -275,6 +322,7 @@ function CatalogModes.load(parser)
 	loadedParser=parser
 	recentFilterTags={}
 	filterQueries={}
+	filterPages={}
 	filterSearchIndex=nil
 	pendingFilterSearch=nil
 	if parser and parser.ID and parser.ID ~= "IMPORTED" then
@@ -367,7 +415,7 @@ end
 function CatalogModes.reloadFilters(parser)
 	if loadedParser~=parser then return end
 	local oldMode,oldSearch=nowMode,searchData
-	local oldRecent,oldQueries=recentFilterTags,filterQueries
+	local oldRecent,oldQueries,oldPages=recentFilterTags,filterQueries,filterPages
 	local selected,selectedValues={},{}
 	for k,f in ipairs(currentFilters) do
 		local values={}
@@ -378,7 +426,7 @@ function CatalogModes.reloadFilters(parser)
 	end
 	CatalogModes.load(parser)
 	nowMode,searchData=oldMode,oldSearch
-	recentFilterTags,filterQueries=oldRecent,oldQueries
+	recentFilterTags,filterQueries,filterPages=oldRecent,oldQueries,oldPages
 	for k,f in ipairs(currentFilters) do
 		local values=selected[f.Name] or {}
 		if f.Search then
@@ -613,6 +661,18 @@ function CatalogModes.draw()
 				elseif row.f.Loading then text=Language[Settings.Language].MODES.LoadingFilters or "Loading..."
 				elseif filterQueries[row.k] and filterQueries[row.k]~="" then text=text..": "..filterQueries[row.k] end
 				Graphics.drawImage(960-M*350+34,y-1,SearchIcon.e)
+				Font.print(FONT16,960-M*350+72,y,text,COLOR_ROYAL_BLUE)
+			elseif itemsToDraw[n].type == "pageprev" or itemsToDraw[n].type == "pagenext" then
+				local row=itemsToDraw[n]
+				local page=filterPages[row.k] or 1
+				local text
+				if row.type=="pageprev" then
+					text=string.format(Language[Settings.Language].MODES.PreviousPage or "Previous %d",filterPageSize)
+					Graphics.drawImage(960-M*350+34,y-1,ArrowLeftIcon.e)
+				else
+					text=string.format(Language[Settings.Language].MODES.NextPage or "Next %d",filterPageSize)
+					Graphics.drawImage(960-M*350+34,y-1,ArrowRightIcon.e)
+				end
 				Font.print(FONT16,960-M*350+72,y,text,COLOR_ROYAL_BLUE)
 			elseif itemsToDraw[n].type == "tag" then
 				local f = itemsToDraw[n].f
